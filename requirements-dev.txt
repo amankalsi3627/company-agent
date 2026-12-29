@@ -1,0 +1,4 @@
+-r requirements-web.txt
+-r requirements-worker.txt
+pytest==9.1.1
+ruff==0.16.9

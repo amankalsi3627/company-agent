@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Company intelligence agent</title>
+<style>
+:root { color-scheme: light dark; --bg: #f4f6f5; --card: #fff; --ink: #17211d; --soft: #55635c;
+  --line: #d8dfdb; --accent: #0b6b4f; --on-accent: #fff; --bad: #a52a1a; }
+@media (prefers-color-scheme: dark) { :root { --bg: #111714; --card: #1a221e; --ink: #e8eeeb;
+  --soft: #a3b2aa; --line: #303b35; --accent: #5cc9a1; --on-accent: #0c1512; --bad: #ff9c8a; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 860px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 1.6rem; line-height: 1.2; margin: 0 0 8px; }
+h2 { font-size: 1.1rem; margin: 40px 0 12px; }
+h3 { font-size: .95rem; margin: 20px 0 6px; }
+p { margin: 0 0 12px; } a { color: var(--accent); overflow-wrap: anywhere; }
+.soft { color: var(--soft); font-size: .9rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 16px; }
+button { font: inherit; font-weight: 600; padding: 10px 18px; min-height: 44px; border: 0;
+  border-radius: 8px; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+button:disabled { opacity: .6; cursor: default; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+details.company { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+  margin-bottom: 10px; }
+summary { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; padding: 14px 16px;
+  cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+.name { font-weight: 600; overflow-wrap: anywhere; } .fit { font-weight: 600; text-align: right; }
+.strong { color: var(--accent); } .bad { color: var(--bad); }
+summary .soft:last-child { text-align: right; }
+.body { padding: 0 16px 16px; border-top: 1px solid var(--line); }
+ul { margin: 0; padding-left: 20px; } li { margin-bottom: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+th, td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line);
+  vertical-align: top; }
+table { min-width: 560px; }
+.scroll { overflow-x: auto; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Which companies are likely to need AI automation?</h1>
+  <p class="soft">Add a company and its website to the Sheet. The agent researches it from public
+    pages, then writes back a verdict with its evidence.</p>
+  <div class="actions">
+    <button id="run" type="button">Run now</button>
+    {% if sheet_url %}<a href="{{ sheet_url }}" target="_blank" rel="noopener">Open the Sheet</a>{% endif %}
+    <span id="message" class="soft" role="status"></span>
+  </div>
+
+  <h2>Verdicts</h2>
+  {% for c in companies %}
+  <details class="company" id="c{{ c.id }}">
+    <summary>
+      <span class="name">{{ c.name }}</span>
+      {% if c.fit and c.status == 'done' %}
+      <span class="fit {{ c.fit }}">{{ fit_label[c.fit] }}</span>
+      <span class="soft">{{ c.website or 'No website given' }}</span>
+      <span class="soft">{{ (c.confidence * 100)|round|int }}% confidence</span>
+      {% else %}
+      <span class="fit {{ 'bad' if c.status == 'error' }}">{{ c.status|capitalize }}</span>
+      <span class="soft">{{ c.website or 'No website given' }}</span><span></span>
+      {% endif %}
+    </summary>
+    <div class="body">
+      {% if c.last_error %}<p class="bad" style="margin-top:12px">{{ c.last_error }}</p>{% endif %}
+      {% if c.fit %}
+      <h3>Reasoning</h3>
+      <p>{{ c.reasoning }}</p>
+      {% for note in c.adjustments %}<p class="soft">Checked by code: {{ note }}</p>{% endfor %}
+      {% if c.evidence %}
+      <h3>Evidence</h3>
+      <ul>
+        {% for e in c.evidence %}
+        <li>{{ e.claim }} <span class="soft">({{ 'against' if e.direction == 'against' else 'supports' }}, {{ e.criterion|replace('_', ' ') }})</span><br>
+          <span class="soft">“{{ e.quote }}”</span>
+          <a href="{{ e.url }}" target="_blank" rel="noopener noreferrer">{{ e.signal_id }} source</a></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      <h3>Ask them</h3>
+      <p>{{ c.question }}</p>
+      <h3>How confidence was worked out</h3>
+      <p class="soft">{% for key, label in part_label.items() %}{{ label }} {{ (c.confidence_parts[key] * 100)|round|int }}%{{ ', ' if not loop.last }}{% endfor %}</p>
+      {% endif %}
+      <h3>What was checked</h3>
+      <ul class="soft">
+        {% for s in c.signals %}
+        <li>{{ s.kind|capitalize }}: {% if s.status == 'ok' %}found{% else %}{{ s.error }}{% endif %}</li>
+        {% else %}<li>Nothing yet</li>{% endfor %}
+      </ul>
+    </div>
+  </details>
+  {% else %}
+  <p>No companies yet. Add one to the Sheet, then press Run now.</p>
+  {% endfor %}
+
+  <h2>Recent runs</h2>
+  {% if runs %}
+  <div class="scroll"><table>
+    <thead><tr><th>Started (UTC)</th><th>Trigger</th><th>Result</th><th>Judged</th><th>Failed</th><th>Notes</th></tr></thead>
+    <tbody>{% for r in runs %}
+    <tr><td>{{ r.started_at.astimezone(utc).strftime('%d %b %H:%M') }}</td><td>{{ r.trigger }}</td><td>{{ r.status }}</td>
+      <td>{{ r.processed }}</td><td>{{ r.failed }}</td><td>{{ r.note or '–' }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p>No runs yet.</p>{% endif %}
+</main>
+<script>
+const button = document.getElementById('run'), message = document.getElementById('message');
+const lastRun = {{ runs[0].id if runs else 0 }};
+const running = {{ 'true' if runs and runs[0].status == 'running' else 'false' }};
+async function watch(sawRun) {
+  button.disabled = true;
+  for (let i = 0; i < 180; i++) {
+    await new Promise(done => setTimeout(done, 8000));
+    try {
+      const latest = (await (await fetch('/api/runs')).json())[0];
+      if (!latest || (!sawRun && latest.id === lastRun)) continue;
+      if (latest.status !== 'running') return location.reload();
+      message.textContent = 'Researching companies…';
+    } catch { /* the free server may be waking up; keep trying */ }
+  }
+  message.textContent = 'No result yet. Check the Actions tab on GitHub.';
+  button.disabled = false;
+}
+button.addEventListener('click', async () => {
+  button.disabled = true;
+  message.textContent = 'Starting…';
+  try {
+    const response = await fetch('/run', { method: 'POST' });
+    const data = await response.json();
+    message.textContent = data.message || data.detail;
+    if (response.ok) return watch(false);
+  } catch { message.textContent = 'Could not reach the server. Try again.'; }
+  button.disabled = false;
+});
+if (running) { message.textContent = 'Researching companies…'; watch(true); }
+</script>
+</body>
+</html>
