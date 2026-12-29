@@ -72,7 +72,7 @@ def commit(git: str) -> None:
     user = REPO.split("/")[0]
     run(git, "config", "--local", "user.name", user)
     run(git, "config", "--local", "user.email", f"{user}@users.noreply.github.com")
-    run(git, "add", "-A")
+    run(git, "-c", "core.safecrlf=false", "add", "-A")
     files = run(git, "ls-files", capture_output=True).stdout.splitlines()
     if private := [name for name in files if PRIVATE.search(name)]:
         raise SystemExit(f"Stopped: private files would be included: {private}. Nothing was sent.")
@@ -82,6 +82,8 @@ def commit(git: str) -> None:
 
 def main() -> None:
     git, gh = need("git"), need("gh")
+    # Just-installed tools aren't on this window's PATH yet, and gh needs to find git.
+    os.environ["PATH"] = os.pathsep.join([str(Path(git).parent), os.environ["PATH"]])
     commit(git)
     signed_in = subprocess.run([gh, "auth", "status"], capture_output=True).returncode == 0
     if not signed_in:
