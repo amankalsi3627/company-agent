@@ -4,7 +4,7 @@ Add a company to a Google Sheet. The agent researches it from public pages, deci
 **likely to need AI automation in the next 6 months**, and writes the verdict, confidence,
 evidence and a follow-up question back into the same row. It runs every 30 minutes by itself.
 
-- Live app: _add your Render link_
+- Live app: [company-agent-iddj.onrender.com](https://company-agent-iddj.onrender.com) (the free server sleeps when idle, so the first visit can take about a minute)
 - Google Sheet: [Company Intelligence Agent](https://docs.google.com/spreadsheets/d/1CWw1d18ToBoCZlj6neKcY-KL50MMMAc5vU1tpSMMC-A/edit)
 
 ## How it works
