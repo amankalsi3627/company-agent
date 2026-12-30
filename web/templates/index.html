@@ -113,6 +113,18 @@ table { min-width: 560px; }
 const button = document.getElementById('run'), message = document.getElementById('message');
 const lastRun = {{ runs[0].id if runs else 0 }};
 const running = {{ 'true' if runs and runs[0].status == 'running' else 'false' }};
+// The free server sleeps when idle. While it wakes up, requests get a loading page, not JSON.
+async function wakeServer() {
+  for (let i = 0; i < 30; i++) {
+    try {
+      const health = await (await fetch('/health', { cache: 'no-store' })).json();
+      if (health.status === 'ok') return true;
+    } catch { /* still waking up */ }
+    message.textContent = 'Waking up the server. This can take a minute…';
+    await new Promise(done => setTimeout(done, 4000));
+  }
+  return false;
+}
 async function watch(sawRun) {
   button.disabled = true;
   for (let i = 0; i < 180; i++) {
@@ -130,6 +142,11 @@ async function watch(sawRun) {
 button.addEventListener('click', async () => {
   button.disabled = true;
   message.textContent = 'Starting…';
+  if (!(await wakeServer())) {
+    message.textContent = 'The server is not responding. Try again in a minute.';
+    button.disabled = false;
+    return;
+  }
   try {
     const response = await fetch('/run', { method: 'POST' });
     const data = await response.json();

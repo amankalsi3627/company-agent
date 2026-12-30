@@ -58,7 +58,7 @@ The LLM reasons, and plain code checks it (`agent/scoring.py`):
 |---|---|
 | A website is down or blocks bots | Recorded as failed, other signals are still used, confidence drops. Blocks are never bypassed |
 | One company crashes | The run continues. It is retried up to 3 times, then marked failed |
-| Gemini is overloaded | Retried, then a backup model is tried. The verdict records which model answered |
+| Gemini is overloaded | Retried, then two backup models are tried in turn. The verdict records which model answered |
 | Every source is busy or slow | Retried on later runs instead of being recorded as "nothing found" |
 | Gemini quota runs out | Signals are kept, and the next run (within 24 hours) continues without researching again |
 | The Sheet can't be written | The verdict is safe in Postgres and the next run syncs it |

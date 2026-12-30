@@ -16,6 +16,9 @@ def load_dotenv(path: str = ".env") -> None:
             os.environ.setdefault(name.strip(), value.strip().strip("'\""))
 
 
+DEFAULT_BACKUPS = "gemini-3.6-flash,gemini-3.5-flash-lite"
+
+
 @dataclass(frozen=True)
 class Config:
     database_url: str
@@ -23,7 +26,8 @@ class Config:
     google_credentials: str
     gemini_api_key: str
     gemini_model: str = "gemini-3.8-flash"
-    gemini_backup_model: str = "gemini-3.6-flash"  # used when the main one is overloaded
+    # Tried in order when the main model is overloaded
+    gemini_backup_models: tuple[str, ...] = ("gemini-3.6-flash", "gemini-3.5-flash-lite")
     github_token: str = ""
     max_companies: int = 10  # per run, so one run can't use up the free LLM quota
     max_minutes: int = 18  # stop starting new companies after this
@@ -43,7 +47,10 @@ def load_config() -> Config:
         google_credentials=os.environ["GOOGLE_SERVICE_ACCOUNT_JSON"],
         gemini_api_key=os.environ["GEMINI_API_KEY"],
         gemini_model=os.environ.get("GEMINI_MODEL") or "gemini-3.8-flash",
-        gemini_backup_model=os.environ.get("GEMINI_BACKUP_MODEL") or "gemini-3.6-flash",
+        gemini_backup_models=tuple(
+            name.strip()
+            for name in (os.environ.get("GEMINI_BACKUP_MODELS") or DEFAULT_BACKUPS).split(",")
+        ),
         github_token=os.environ.get("GITHUB_TOKEN", ""),
         max_companies=int(os.environ.get("MAX_COMPANIES") or 10),
     )

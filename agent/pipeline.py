@@ -184,7 +184,7 @@ def main() -> int:
                 config, store, sheet,
                 Collector(browser, http, config.github_token),
                 GeminiJudge(
-                    config.gemini_api_key, [config.gemini_model, config.gemini_backup_model], http
+                    config.gemini_api_key, [config.gemini_model, *config.gemini_backup_models], http
                 ),
             ).run(args.trigger)  # fmt: skip
 
